@@ -10,11 +10,12 @@
 require('dotenv').config();
 
 module.exports = {
-  port: parseInt(process.env.PORT, 10) || 3004,
-  nodeEnv: process.env.NODE_ENV || 'development',
+  port:        parseInt(process.env.PORT, 10) || 3004,
+  nodeEnv:     process.env.NODE_ENV || 'development',
+  serviceName: process.env.SERVICE_NAME || 'notification-service',
   kafka: {
-    brokers: (process.env.KAFKA_BROKERS || 'localhost:9092').split(','),
+    brokers:  (process.env.KAFKA_BROKER || 'localhost:9092').split(','),
     clientId: process.env.KAFKA_CLIENT_ID || 'notification-service',
-    groupId: process.env.KAFKA_GROUP_ID || 'notification-service-group',
+    groupId:  process.env.KAFKA_GROUP_ID  || 'notification-service-group',
   },
 };
