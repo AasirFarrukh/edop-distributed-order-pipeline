@@ -1,0 +1,35 @@
+# observability/prometheus/prometheus.yml
+#
+# Prometheus scrape configuration for the EDOP stack.
+# Each microservice exposes a GET /metrics endpoint in Prometheus text format
+# via the prom-client library. Add this file's path to the --config.file flag
+# when starting C:\prometheus\prometheus.exe.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: api-gateway
+    static_configs:
+      - targets: ['localhost:3100']
+
+  - job_name: order-service
+    static_configs:
+      - targets: ['localhost:3001']
+
+  - job_name: inventory-service
+    static_configs:
+      - targets: ['localhost:3002']
+
+  - job_name: payment-service
+    static_configs:
+      - targets: ['localhost:3003']
+
+  - job_name: notification-service
+    static_configs:
+      - targets: ['localhost:3004']
+
+  - job_name: search-service
+    static_configs:
+      - targets: ['localhost:3005']

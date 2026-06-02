@@ -1,0 +1,12 @@
+EDOP commands:
+
+Kafka: C:\kafka\bin\windows\kafka-server-start.bat C:\kafka\config\server.properties
+
+Elasticsearch: C:\elasticsearch\bin\elasticsearch.bat
+
+Grafana:
+status: sc query Grafana
+Stop: net stop Grafana
+Start: net start Grafana
+
+claude --resume 221faa44-fe52-4523-81fc-5d81dba69ce4
