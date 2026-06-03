@@ -7,16 +7,17 @@
  * and shared by every component.
  *
  * JWT lifecycle:
- *   Token is stored in module-level memory (not localStorage) to reduce XSS
- *   exposure. A page refresh clears the token; the next protected call will
- *   need a fresh getAuthToken() call first.
+ *   Token is stored in both module-level memory and sessionStorage so that a
+ *   page refresh (e.g. direct access to /track/:orderId) still has a valid
+ *   token available. sessionStorage is cleared when the browser tab closes,
+ *   which is a reasonable session boundary for this application.
  */
 import axios from 'axios';
 
 const BASE_URL = import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:3100';
 
-/** In-memory JWT. Cleared on page refresh. */
-let token = null;
+/** In-memory JWT. Also persisted to sessionStorage so /track/:id survives a page refresh. */
+let token = sessionStorage.getItem('edop_token') || null;
 
 /**
  * Requests a signed 24-hour JWT from the API Gateway for the given userId.
@@ -28,6 +29,7 @@ let token = null;
 async function getAuthToken(userId) {
   const res = await axios.post(`${BASE_URL}/api/auth/token`, { userId });
   token = res.data.token;
+  sessionStorage.setItem('edop_token', token);
   return token;
 }
 

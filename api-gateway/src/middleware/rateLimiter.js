@@ -2,7 +2,7 @@
  * api-gateway/src/middleware/rateLimiter.js
  *
  * Redis-backed rate limiter for the API Gateway.
- * Each client IP is allowed at most 100 requests per 60-second window.
+ * Each client IP is allowed at most 500 requests per 60-second window.
  * State is stored in Redis (Memurai) so the limit is shared across multiple
  * gateway instances running behind a load balancer.
  *
@@ -22,7 +22,7 @@ const config = require('../config');
 const logger = require('../utils/logger');
 
 /** Maximum requests allowed per IP per window. */
-const MAX_REQUESTS   = 100;
+const MAX_REQUESTS   = 500;
 
 /** Window duration in seconds. */
 const WINDOW_SECONDS = 60;

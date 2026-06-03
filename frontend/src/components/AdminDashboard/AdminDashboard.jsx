@@ -3,7 +3,7 @@
  *
  * Admin dashboard with two stat summary cards, a live-refreshing inventory
  * table, and a full-text order search panel. Inventory auto-refreshes every
- * 10 seconds. Rows with fewer than 5 available units are highlighted amber.
+ * 15 seconds. Rows with fewer than 5 available units are highlighted amber.
  * The search panel queries the Elasticsearch-backed Search Service.
  */
 import React, { useState, useEffect, useRef } from 'react';
@@ -64,7 +64,7 @@ function AdminDashboard() {
 
   useEffect(() => {
     fetchInventory();
-    intervalRef.current = setInterval(fetchInventory, 10000);
+    intervalRef.current = setInterval(fetchInventory, 15000);
     return () => clearInterval(intervalRef.current);
   }, []);
 
@@ -125,7 +125,7 @@ function AdminDashboard() {
       <section className="admin-section">
         <h2 className="section-title">
           Inventory
-          <span className="section-meta">auto-refreshes every 10 s</span>
+          <span className="section-meta">auto-refreshes every 15 s</span>
         </h2>
         {invLoading ? (
           <div className="spinner-wrap"><div className="spinner" /></div>
@@ -137,6 +137,7 @@ function AdminDashboard() {
                 <th>Available</th>
                 <th>Reserved</th>
                 <th>Total</th>
+                <th>Version</th>
               </tr>
             </thead>
             <tbody>
@@ -148,6 +149,7 @@ function AdminDashboard() {
                     <td>{available}</td>
                     <td>{p.reserved_quantity}</td>
                     <td>{p.stock_quantity}</td>
+                    <td>{p.version}</td>
                   </tr>
                 );
               })}

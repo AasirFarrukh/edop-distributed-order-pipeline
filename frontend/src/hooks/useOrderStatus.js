@@ -1,7 +1,7 @@
 /**
  * frontend/src/hooks/useOrderStatus.js
  *
- * Custom React hook that polls the Order Service every 3 seconds to track the
+ * Custom React hook that polls the Order Service every 5 seconds to track the
  * live saga state of a given order. Polling stops automatically when the order
  * reaches a terminal status (FULFILLED, FAILED, or CANCELLED) or when the
  * calling component unmounts — whichever comes first. This prevents stale
@@ -14,7 +14,7 @@ import { getOrder } from '../services/api';
 const TERMINAL_STATUSES = new Set(['FULFILLED', 'FAILED', 'CANCELLED']);
 
 /**
- * Polls GET /api/orders/:orderId every 3 seconds and exposes the latest order
+ * Polls GET /api/orders/:orderId every 5 seconds and exposes the latest order
  * state to the calling component. Automatically stops when done.
  *
  * @param {string|undefined} orderId - UUID to track. Polling is skipped when falsy.
@@ -61,7 +61,7 @@ function useOrderStatus(orderId) {
       if (data && TERMINAL_STATUSES.has(data.status)) {
         clearInterval(interval);
       }
-    }, 3000);
+    }, 5000);
 
     return () => {
       cancelled = true;

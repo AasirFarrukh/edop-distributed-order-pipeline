@@ -113,7 +113,7 @@ function OrderTracker() {
             </div>
           ) : (
             <div className="terminal-alert terminal-cancelled">
-              <span className="terminal-icon">ℹ</span>
+              <span className="terminal-icon">✕</span>
               <div>
                 <div className="terminal-heading">Order Cancelled</div>
                 <div className="terminal-desc">This order was cancelled due to insufficient stock.</div>

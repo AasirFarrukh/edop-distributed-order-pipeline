@@ -53,6 +53,13 @@ const orderProxy = createProxyMiddleware({
      * @param {import('express').Request}        req
      */
     proxyReq: (proxyReq, req) => {
+      // Forward the authenticated user identity so the Order Service can
+      // resolve req.headers['x-user-id'] in listOrders without needing
+      // its own JWT middleware.
+      if (req.user?.userId) {
+        proxyReq.setHeader('x-user-id', req.user.userId);
+      }
+
       if (req.body && Object.keys(req.body).length > 0) {
         const bodyData = JSON.stringify(req.body);
         proxyReq.setHeader('Content-Type',   'application/json');
