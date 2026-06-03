@@ -12,6 +12,7 @@ const {
   createOrder:        createOrderModel,
   getOrderById,
   getOrdersByUserId,
+  getAllOrders:        getAllOrdersModel,
   updateOrderStatus,
 } = require('../models/Order');
 const { publishOrderCreated }     = require('../producers/orderProducer');
@@ -82,12 +83,14 @@ async function getOrder(req, res) {
 }
 
 /**
- * GET /orders — list all orders for the authenticated user.
+ * GET /orders — list orders for the authenticated user, or all orders for admin.
  *
  * userId resolution priority:
- *   1. req.user.userId  — set if the Order Service has its own JWT middleware.
- *   2. x-user-id header — set by the API Gateway after it verifies the JWT and
- *      forwards the identity claim before proxying the request.
+ *   1. req.user.userId  — decoded from the JWT by the API Gateway auth middleware.
+ *   2. x-user-id header — forwarded by the gateway after JWT verification.
+ *
+ * When userId === 'admin', every order in the system is returned so the admin
+ * dashboard can show the full transaction history across all users.
  *
  * @param {import('express').Request}  req
  * @param {import('express').Response} res
@@ -96,7 +99,9 @@ async function getOrder(req, res) {
 async function listOrders(req, res) {
   try {
     const userId = req.user?.userId || req.headers['x-user-id'];
-    const orders = await getOrdersByUserId(userId);
+    const orders = userId === 'admin'
+      ? await getAllOrdersModel()
+      : await getOrdersByUserId(userId);
     return res.json(orders);
   } catch (err) {
     logger.error('listOrders failed', { error: err.message });

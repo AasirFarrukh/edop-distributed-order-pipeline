@@ -1,0 +1,228 @@
+/* frontend/src/components/OrderTracker/OrderTracker.css */
+
+.tracker-page {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Card shell */
+.tracker-card {
+  background: #FFFFFF;
+  border: 1px solid #E4E7EC;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  padding: 28px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+  border-left: 3px solid #2563EB;
+  padding-left: 12px;
+  margin-bottom: 20px;
+}
+
+/* Loading */
+.tracker-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 80px 0;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #E4E7EC;
+  border-top-color: #2563EB;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.text-muted { font-size: 14px; color: #9CA3AF; }
+
+/* Alert (inline error) */
+.alert-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 4px solid #DC2626;
+  background: #FEF2F2;
+  padding: 14px 18px;
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  color: #B91C1C;
+}
+
+.alert-icon { font-weight: 700; font-size: 15px; flex-shrink: 0; }
+
+/* Details grid */
+.details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 40px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6B7280;
+}
+
+.detail-value {
+  font-size: 14px;
+  color: #374151;
+}
+
+.detail-total {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.mono {
+  font-family: monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+/* Stepper header */
+.stepper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+
+.live-indicator {
+  font-size: 12px;
+  color: #9CA3AF;
+  font-weight: 500;
+}
+
+/* Stepper */
+.stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.step-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.step-circle.completed {
+  background: #2563EB;
+  color: #FFFFFF;
+}
+
+.step-circle.active {
+  background: #2563EB;
+  color: #FFFFFF;
+  animation: pulse-ring 1.8s ease-in-out infinite;
+}
+
+.step-circle.pending {
+  background: #E4E7EC;
+  color: #9CA3AF;
+}
+
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); }
+  50%       { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
+}
+
+.step-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.label-done    { color: #2563EB; }
+.label-active  { color: #2563EB; }
+.label-pending { color: #9CA3AF; }
+
+.connector {
+  flex: 1;
+  height: 2px;
+  background: #E4E7EC;
+  margin-top: 13px;
+  min-width: 24px;
+  transition: background 0.3s;
+}
+
+.connector-done { background: #2563EB; }
+
+/* Terminal state alert cards */
+.terminal-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 8px;
+}
+
+.terminal-failed {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+}
+
+.terminal-cancelled {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+}
+
+.terminal-icon {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.terminal-failed .terminal-icon    { color: #DC2626; }
+.terminal-cancelled .terminal-icon { color: #D97706; }
+
+.terminal-heading {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.terminal-failed .terminal-heading    { color: #B91C1C; }
+.terminal-cancelled .terminal-heading { color: #92400E; }
+
+.terminal-desc { font-size: 13px; color: #6B7280; }

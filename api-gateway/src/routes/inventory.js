@@ -9,9 +9,10 @@
  */
 'use strict';
 
-const { Router }              = require('express');
+const { Router }                = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
-const config                  = require('../config');
+const config                    = require('../config');
+const logger                    = require('../utils/logger');
 
 const router = Router();
 
@@ -24,9 +25,25 @@ const router = Router();
  * @type {import('http-proxy-middleware').RequestHandler}
  */
 const inventoryProxy = createProxyMiddleware({
-  target:      config.services.inventory,
-  changeOrigin: true,
-  pathRewrite: { '^/api': '' },
+  target:             config.services.inventory,
+  changeOrigin:       true,
+  pathRewrite:        { '^/api': '' },
+  proxyTimeout:       30000,
+  timeout:            30000,
+  selfHandleResponse: false,
+  on: {
+    /**
+     * Returns 502 JSON on proxy-level errors (ECONNREFUSED, timeouts, etc.).
+     *
+     * @param {Error}                      err
+     * @param {import('express').Request}  req
+     * @param {import('express').Response} res
+     */
+    error: (err, req, res) => {
+      logger.error('Inventory Service proxy error', { error: err.message, path: req.path });
+      res.status(502).json({ error: 'Service unavailable' });
+    },
+  },
 });
 
 /**

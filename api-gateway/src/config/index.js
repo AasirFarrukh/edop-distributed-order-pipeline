@@ -45,4 +45,7 @@ module.exports = {
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 60000,
     max:      parseInt(process.env.RATE_LIMIT_MAX, 10)        || 100,
   },
+
+  /** Allowed CORS origin for browser clients (the Vite dev server). */
+  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
 };

@@ -30,12 +30,35 @@ const WINDOW_SECONDS = 60;
 /**
  * Shared ioredis client for the rate limiter.
  * One connection per process — reused for every request.
+ * enableOfflineQueue:false makes commands fail immediately when Redis is
+ * unreachable so the fail-open catch in rateLimiter() triggers instantly
+ * instead of queuing indefinitely.
  * @type {import('ioredis').Redis}
  */
-const redis = new Redis(config.redis.url);
+const redis = new Redis(config.redis.url, { enableOfflineQueue: false });
 
-redis.on('connect', () => logger.info('Rate limiter connected to Redis'));
-redis.on('error',   (err) => logger.error('Redis error in rate limiter', { error: err.message }));
+/**
+ * Tracks the last logged error code so repeated reconnection attempts only
+ * produce one log line instead of flooding the output.
+ * Reset to null when the connection is restored.
+ * @type {string|null}
+ */
+let lastLoggedErrorCode = null;
+
+redis.on('connect', () => {
+  lastLoggedErrorCode = null;
+  logger.info('Rate limiter connected to Redis');
+});
+
+redis.on('error', (err) => {
+  // ioredis connection errors store the useful info in err.code (e.g.
+  // ECONNREFUSED), not err.message, which is often an empty string.
+  const code = err.code || err.message || String(err);
+  if (code !== lastLoggedErrorCode) {
+    logger.error('Redis rate limiter unavailable — failing open', { code, error: err.message });
+    lastLoggedErrorCode = code;
+  }
+});
 
 /**
  * Atomically increments the request counter for the given key and sets its

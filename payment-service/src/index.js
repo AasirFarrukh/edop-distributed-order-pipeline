@@ -22,6 +22,7 @@
 'use strict';
 
 const express = require('express');
+const cors    = require('cors');
 const config  = require('./config');
 const logger  = require('./utils/logger');
 const { query }                                    = require('./db/connection');
@@ -31,6 +32,7 @@ const { connectAndRun, disconnectConsumer }        = require('./consumers/invent
 
 const app = express();
 
+app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
 
 // ── Management endpoints ──────────────────────────────────────────────────────

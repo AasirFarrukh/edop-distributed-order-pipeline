@@ -13,6 +13,7 @@
 'use strict';
 
 const express = require('express');
+const cors    = require('cors');
 const config  = require('./config');
 const logger  = require('./utils/logger');
 const { register }           = require('./metrics/prometheus');
@@ -20,6 +21,7 @@ const { connectAndRun, disconnectConsumer } = require('./consumers/eventConsumer
 
 const app = express();
 
+app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
 
 // ── Management endpoints ──────────────────────────────────────────────────────

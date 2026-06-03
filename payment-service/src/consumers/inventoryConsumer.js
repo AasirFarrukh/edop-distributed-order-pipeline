@@ -59,8 +59,8 @@ let consumer = null;
  * events. On failure, invokes the saga compensation function which simultaneously
  * publishes the payment-failed and inventory-rollback events.
  *
- * The 80/20 simulation (Math.random() > 0.2) mimics a realistic payment
- * processor that occasionally declines — replace with a real processor SDK call
+ * Demo trigger: quantity < 3 → SUCCESS; quantity >= 3 → FAILURE + rollback.
+ * Replace the quantity check in attemptPayment() with a real processor SDK call
  * in production.
  *
  * @param {Object} event      - Parsed createOrderEvent() envelope.
@@ -86,19 +86,25 @@ async function handleInventoryReserved(event) {
      * processor so the count is accurate even if the process crashes mid-attempt.
      * Returns a payment-data object on success, throws on decline.
      *
+     * Demo trigger (quantity-based, deterministic):
+     *   quantity < 3  → payment SUCCEEDS → order reaches FULFILLED
+     *   quantity >= 3 → payment FAILS   → Saga rollback fires
+     * This makes demo outcomes predictable: order 1–2 units to fulfil, 3+ to fail.
+     *
      * @returns {Promise<Object>} Simulated processor response.
      * @throws {Error} 'Payment declined by processor' on simulated decline.
      */
     async function attemptPayment() {
       await incrementAttemptCount(orderId);
 
-      // Simulate an 80% approval rate from the payment processor
-      if (Math.random() > 0.2) {
+      if (quantity < 3) {
+        logger.info(`Payment approved — quantity ${quantity} is under the threshold`, { orderId, quantity });
         return {
           transactionId: `TXN-${Date.now()}`,
           approvedAt:    new Date().toISOString(),
         };
       }
+      logger.warn(`Payment declined — quantity ${quantity} meets or exceeds the demo threshold of 3. Triggering Saga rollback.`, { orderId, quantity });
       throw new Error('Payment declined by processor');
     }
 

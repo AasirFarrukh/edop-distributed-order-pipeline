@@ -18,13 +18,14 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS products (
-  id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  product_id        VARCHAR     NOT NULL UNIQUE,
-  product_name      VARCHAR     NOT NULL,
-  stock_quantity    INTEGER     NOT NULL CHECK (stock_quantity >= 0),
-  reserved_quantity INTEGER     NOT NULL DEFAULT 0,
-  version           INTEGER     NOT NULL DEFAULT 1,
-  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id        VARCHAR        NOT NULL UNIQUE,
+  product_name      VARCHAR        NOT NULL,
+  unit_price        DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
+  stock_quantity    INTEGER        NOT NULL CHECK (stock_quantity >= 0),
+  reserved_quantity INTEGER        NOT NULL DEFAULT 0,
+  version           INTEGER        NOT NULL DEFAULT 1,
+  updated_at        TIMESTAMPTZ    NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS inventory_reservations (

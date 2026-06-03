@@ -81,6 +81,17 @@ async function getOrdersByUserId(userId) {
 }
 
 /**
+ * Retrieves every order in the system, newest first.
+ * Intended for admin use only — callers are responsible for access control.
+ *
+ * @returns {Promise<Object[]>} All order rows.
+ */
+async function getAllOrders() {
+  const result = await query('SELECT * FROM orders ORDER BY created_at DESC');
+  return result.rows;
+}
+
+/**
  * Updates the status of an order and refreshes its `updated_at` timestamp.
  * Used both by controllers (initial VALIDATED transition) and by the saga
  * consumer (subsequent saga state transitions).
@@ -100,4 +111,4 @@ async function updateOrderStatus(id, status) {
   return result.rows[0] || null;
 }
 
-module.exports = { createOrder, getOrderById, getOrdersByUserId, updateOrderStatus };
+module.exports = { createOrder, getOrderById, getOrdersByUserId, getAllOrders, updateOrderStatus };

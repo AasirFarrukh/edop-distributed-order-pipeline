@@ -10,15 +10,13 @@
 require('dotenv').config();
 
 module.exports = {
-  port: parseInt(process.env.PORT, 10) || 3005,
-  nodeEnv: process.env.NODE_ENV || 'development',
-  elasticsearch: {
-    url: process.env.ELASTICSEARCH_URL || 'http://localhost:9200',
-    index: process.env.ELASTICSEARCH_INDEX || 'orders',
-  },
+  port:             parseInt(process.env.PORT, 10) || 3005,
+  nodeEnv:          process.env.NODE_ENV || 'development',
+  serviceName:      process.env.SERVICE_NAME || 'search-service',
+  elasticsearchUrl: process.env.ELASTICSEARCH_URL || 'http://localhost:9200',
   kafka: {
-    brokers: (process.env.KAFKA_BROKERS || 'localhost:9092').split(','),
+    brokers:  (process.env.KAFKA_BROKER || 'localhost:9092').split(','),
     clientId: process.env.KAFKA_CLIENT_ID || 'search-service',
-    groupId: process.env.KAFKA_GROUP_ID || 'search-service-group',
+    groupId:  process.env.KAFKA_GROUP_ID  || 'search-service-group',
   },
 };

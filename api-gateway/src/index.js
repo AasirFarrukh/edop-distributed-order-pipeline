@@ -6,9 +6,10 @@
  * passes through here before reaching any microservice.
  *
  * Middleware stack (applied in order):
- *   1. JSON body parsing
- *   2. Prometheus metrics tracking (measures all requests)
- *   3. Redis-backed rate limiting (rejects over-quota IPs early)
+ *   1. CORS headers (allows requests from the Vite dev server)
+ *   2. JSON body parsing
+ *   3. Prometheus metrics tracking (measures all requests)
+ *   4. Redis-backed rate limiting (rejects over-quota IPs early)
  *
  * Endpoints:
  *   GET  /health   — liveness probe (no auth, no rate-limit impact)
@@ -24,6 +25,7 @@
 'use strict';
 
 const express = require('express');
+const cors    = require('cors');
 const config  = require('./config');
 const logger  = require('./utils/logger');
 const { metricsMiddleware, register } = require('./metrics/prometheus');
@@ -37,6 +39,12 @@ const searchRoutes    = require('./routes/search');
 const app = express();
 
 // ── Global middleware ─────────────────────────────────────────────────────────
+app.use(cors({
+  origin:         config.corsOrigin,
+  methods:        ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials:    true,
+}));
 app.use(express.json());
 app.use(metricsMiddleware);  // instrument every request before any routing
 app.use(rateLimiter);        // reject over-quota IPs before hitting business logic
