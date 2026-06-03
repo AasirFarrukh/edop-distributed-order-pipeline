@@ -25,7 +25,14 @@ const {
   ORDER_PAYMENT_FAILED,
   ORDER_CANCELLED,
 } = require('../../../shared/events/eventTypes');
+const {
+  ordersStatusChangeTotal,
+  orderProcessingDurationSeconds,
+} = require('../metrics/prometheus');
 const logger = require('../utils/logger');
+
+/** Saga states that mark the end of the order lifecycle. */
+const TERMINAL_STATUSES = new Set(['FULFILLED', 'FAILED', 'CANCELLED']);
 
 /** Consumer group ID — all Order Service replicas share this group. */
 const GROUP_ID = 'order-service-saga-group';
@@ -83,6 +90,9 @@ async function connectAndRun() {
     /**
      * Processes a single Kafka message by looking up the target status from
      * TOPIC_TO_STATUS and writing the update to PostgreSQL.
+     * Also increments ordersStatusChangeTotal for every transition and, for
+     * terminal statuses, observes orderProcessingDurationSeconds using the
+     * gap between order creation and now.
      *
      * @param {Object}                         payload
      * @param {string}                         payload.topic   - Topic the message arrived on.
@@ -98,7 +108,17 @@ async function connectAndRun() {
         return;
       }
 
-      await updateOrderStatus(orderId, newStatus);
+      const updated = await updateOrderStatus(orderId, newStatus);
+
+      // Track every status transition
+      ordersStatusChangeTotal.inc({ status: newStatus });
+
+      // For terminal events measure end-to-end saga duration
+      if (updated && TERMINAL_STATUSES.has(newStatus)) {
+        const durationSeconds = (Date.now() - new Date(updated.created_at).getTime()) / 1000;
+        orderProcessingDurationSeconds.observe(durationSeconds);
+      }
+
       logger.info('Order status updated via saga event', { orderId, newStatus, topic });
     },
   });

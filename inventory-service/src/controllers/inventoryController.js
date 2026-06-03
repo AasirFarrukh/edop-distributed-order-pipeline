@@ -25,7 +25,12 @@ async function listInventory(_req, res) {
     const products = await getAllProducts();
     return res.json(products);
   } catch (err) {
-    logger.error('listInventory failed', { error: err.message });
+    logger.error('listInventory failed', {
+      error: err.message,
+      stack: err.stack,
+      name:  err.name,
+      code:  err.code,   // PostgreSQL error code (e.g. 42P01) or Node network code (e.g. ECONNREFUSED)
+    });
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -47,7 +52,13 @@ async function getProduct(req, res) {
     }
     return res.json(product);
   } catch (err) {
-    logger.error('getProduct failed', { productId: req.params.productId, error: err.message });
+    logger.error('getProduct failed', {
+      productId: req.params.productId,
+      error: err.message,
+      stack: err.stack,
+      name:  err.name,
+      code:  err.code,
+    });
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
