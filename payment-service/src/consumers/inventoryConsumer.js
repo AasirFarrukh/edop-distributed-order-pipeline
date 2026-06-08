@@ -118,7 +118,7 @@ async function handleInventoryReserved(event) {
     // ── SUCCESS PATH ──────────────────────────────────────────────────────
     await updatePaymentStatus(orderId, 'SUCCESS');
     await publishPaymentSuccess(orderId, { orderId, amount, ...paymentData });
-    await publishOrderFulfilled(orderId);
+    await publishOrderFulfilled(orderId, productId, quantity);
 
     paymentsSuccessTotal.inc();
     stopTimer();

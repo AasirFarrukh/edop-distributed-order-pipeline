@@ -53,5 +53,13 @@ Terminal 9 — Frontend
 cd "C:\Users\aasir\OneDrive\Desktop\Quantumronics\PKI Task 3\frontend"
 npm run dev
 
-Then Open
-http://localhost:5173 in your browser.
+Start Prometheus:
+C:\prometheus\prometheus.exe --config.file="C:\Users\aasir\OneDrive\Desktop\Quantumronics\PKI Task 3\observability\prometheus\prometheus.yml"
+Open http://localhost:9090/targets
+
+Open http://localhost:3000 (Grafana)
+
+Reconciliation Script:
+cd "C:\Users\aasir\OneDrive\Desktop\Quantumronics\PKI Task 3
+node scripts/reconciliation.js
+

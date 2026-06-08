@@ -2,7 +2,7 @@
  * inventory-service/src/consumers/orderConsumer.js
  *
  * Kafka consumer for the Inventory Service.
- * Subscribes to two topics that require stock mutations:
+ * Subscribes to three topics that require stock mutations:
  *
  *   order.created
  *     Cache-aside read from Redis → DB fallback on cache miss → optimistic-locked
@@ -10,17 +10,29 @@
  *     On any failure (insufficient stock, lock conflict, product not found)
  *     publishes order.cancelled so the saga aborts cleanly.
  *
+ *   order.fulfilled
+ *     Clears the stock reservation once payment succeeded and the order is
+ *     complete. Decrements reserved_quantity in the DB (goods are sold —
+ *     stock_quantity is NOT restored). Redis is intentionally not incremented
+ *     here because the available count was already reduced when the order was
+ *     reserved and the goods are now genuinely gone.
+ *
  *   order.inventory.rollback
- *     Releases the DB reservation and increments the Redis cache to restore
+ *     Releases the DB reservation AND increments the Redis cache to restore
  *     available stock. Published by the Payment Service after exhausting retries.
  *
- * Both handlers are idempotent: re-processing a duplicate message produces the
+ * All handlers are idempotent: re-processing a duplicate message produces the
  * same final state because DB constraints and status columns prevent double-mutation.
  */
 'use strict';
 
 const { createConsumer } = require('../config/kafka');
-const { getProductStock, reserveStock, releaseStock } = require('../models/Inventory');
+const {
+  getProductStock,
+  reserveStock,
+  releaseStockOnFulfillment,
+  releaseStockOnRollback,
+}                           = require('../models/Inventory');
 const {
   getStock,
   decrementStock,
@@ -33,6 +45,7 @@ const {
 }                           = require('../producers/inventoryProducer');
 const {
   ORDER_CREATED,
+  ORDER_FULFILLED,
   ORDER_INVENTORY_ROLLBACK,
 }                           = require('../../../shared/events/eventTypes');
 const {
@@ -75,12 +88,14 @@ async function handleOrderCreated(event) {
     let availableStock = await getStock(productId);
 
     if (availableStock === null) {
-      // Cache miss — read from DB and warm the cache
+      // Cache miss — read from DB and warm the cache.
+      // stock_quantity IS the available count in the new model (it decrements
+      // on every reservation and is only restored on payment failure).
       const product = await getProductStock(productId);
       if (!product) {
         throw new Error(`Product not found: ${productId}`);
       }
-      availableStock = product.stock_quantity - product.reserved_quantity;
+      availableStock = product.stock_quantity;
       await syncFromDatabase(productId, availableStock);
     }
 
@@ -108,11 +123,45 @@ async function handleOrderCreated(event) {
 }
 
 /**
+ * Handles an `order.fulfilled` event.
+ *
+ * Calls releaseStockOnFulfillment to clear the in-flight reservation tracking.
+ * The goods are sold and shipped — stock_quantity is NOT restored because those
+ * units are permanently gone. Redis is intentionally not incremented for the
+ * same reason: the available count was already reduced during reservation and
+ * must stay reduced now that the order has completed.
+ *
+ * @param {Object} event        - Parsed event envelope from createOrderEvent().
+ * @param {Object} event.data
+ * @param {string} event.data.orderId
+ * @param {string} event.data.productId
+ * @param {number} event.data.quantity
+ * @returns {Promise<void>}
+ */
+async function handleOrderFulfilled(event) {
+  const { orderId, productId, quantity } = event.data;
+
+  try {
+    await releaseStockOnFulfillment(productId, orderId, quantity);
+    logger.info('Reservation cleared after fulfillment', { orderId, productId, quantity });
+  } catch (err) {
+    logger.error('Failed to clear reservation after fulfillment', {
+      orderId,
+      productId,
+      quantity,
+      error: err.message,
+      code:  err.code,
+    });
+  }
+}
+
+/**
  * Handles an `order.inventory.rollback` event.
  *
- * Releases the DB reservation (decrements reserved_quantity, increments version,
- * marks inventory_reservations row as RELEASED) and atomically increments the
- * Redis cache so the available stock is immediately visible to new reservations.
+ * Calls releaseStockOnRollback to restore stock_quantity AND clear the
+ * reserved_quantity, then increments the Redis cache so the restored units
+ * are immediately visible to new reservation attempts. The payment was never
+ * charged, so the goods go back on the shelf for the next customer.
  *
  * @param {Object} event        - Parsed event envelope from createOrderEvent().
  * @param {Object} event.data
@@ -125,7 +174,7 @@ async function handleInventoryRollback(event) {
   const { orderId, productId, quantity } = event.data;
 
   try {
-    await releaseStock(productId, orderId, quantity);
+    await releaseStockOnRollback(productId, orderId, quantity);
     const newCached = await incrementStock(productId, quantity);
     inventoryStockLevel.set({ productId }, newCached);
 
@@ -137,9 +186,9 @@ async function handleInventoryRollback(event) {
 }
 
 /**
- * Connects the Kafka consumer, subscribes to order.created and
- * order.inventory.rollback, and starts the message run loop. Each message is
- * dispatched to the appropriate handler by topic name. Call once at startup.
+ * Connects the Kafka consumer, subscribes to order.created, order.fulfilled,
+ * and order.inventory.rollback, then starts the message run loop. Each message
+ * is dispatched to the appropriate handler by topic name. Call once at startup.
  *
  * @returns {Promise<void>}
  */
@@ -147,11 +196,12 @@ async function connectAndRun() {
   consumer = createConsumer(GROUP_ID);
   await consumer.connect();
 
-  await consumer.subscribe({ topic: ORDER_CREATED,           fromBeginning: false });
+  await consumer.subscribe({ topic: ORDER_CREATED,            fromBeginning: false });
+  await consumer.subscribe({ topic: ORDER_FULFILLED,          fromBeginning: false });
   await consumer.subscribe({ topic: ORDER_INVENTORY_ROLLBACK, fromBeginning: false });
 
   logger.info('Order consumer subscribed', {
-    topics:  [ORDER_CREATED, ORDER_INVENTORY_ROLLBACK],
+    topics:  [ORDER_CREATED, ORDER_FULFILLED, ORDER_INVENTORY_ROLLBACK],
     groupId: GROUP_ID,
   });
 
@@ -175,6 +225,8 @@ async function connectAndRun() {
 
       if (topic === ORDER_CREATED) {
         await handleOrderCreated(event);
+      } else if (topic === ORDER_FULFILLED) {
+        await handleOrderFulfilled(event);
       } else if (topic === ORDER_INVENTORY_ROLLBACK) {
         await handleInventoryRollback(event);
       }

@@ -1,0 +1,47 @@
+════════════════════════════════════════════════════════
+  EDOP Daily Reconciliation Report
+  6/8/2026, 10:04:37 AM
+════════════════════════════════════════════════════════
+
+─── Check 1: Order Status Summary ───────────────────────
+✅ PASS — Check 1 (Order Status Summary): No orders in the system yet
+
+─── Check 2: Payment Consistency ────────────────────────
+  Fulfilled orders : 0   │   SUCCESS payments : 0
+  Failed orders    : 0   │   FAILED  payments : 0
+
+✅ PASS — Check 2 (Payment Consistency): All order statuses match their payment records
+
+─── Check 3: Inventory Integrity ────────────────────────
+  Product          Stock    Reserved       Total    Expected  Result
+  ──────────  ──────────  ──────────  ──────────  ──────────  ──────
+  PROD-001           100           0         100         100  ✅
+  PROD-002            80           0          80          80  ✅
+  PROD-003            75           0          75          75  ✅
+  PROD-004            60           0          60          60  ✅
+  PROD-005            50           0          50          50  ✅
+
+✅ PASS — Check 3 (Inventory Integrity): All product totals match seeded values
+
+─── Check 4: Stuck Orders ───────────────────────────────
+✅ PASS — Check 4 (Stuck Orders): No orders stuck in a non-terminal status for > 10 minutes
+
+─── Check 5: Kafka Topic Offsets ────────────────────────
+  Topic                     Total Messages
+  ────────────────────────  ──────────────
+  order.created                         22
+  order.inventory.reserved              22
+  order.payment.success                 15
+  order.payment.failed                   7
+  order.inventory.rollback               7
+  order.fulfilled                       15
+  order.cancelled                        0
+
+✅ PASS — Check 5 (Kafka Topic Offsets): Offsets read for all 7 topics
+
+════════════════════════════════════════════════════════
+RECONCILIATION SUMMARY
+Checks Passed: 5/5
+Checks Failed: 0/5
+Overall Status: HEALTHY ✅
+════════════════════════════════════════════════════════

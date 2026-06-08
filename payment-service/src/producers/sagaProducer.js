@@ -120,21 +120,28 @@ async function publishInventoryRollback(orderId, productId, quantity) {
 
 /**
  * Publishes `order.fulfilled` to signal end-to-end saga completion.
- * Consumed by the Notification Service (dispatches a confirmation to the user)
- * and the Search Service (updates the Elasticsearch index).
+ * Consumed by:
+ *   - Inventory Service (clears the stock reservation for this order)
+ *   - Notification Service (dispatches a confirmation to the user)
+ *   - Search Service (updates the Elasticsearch index)
  *
- * @param {string} orderId - UUID of the fulfilled order.
+ * productId and quantity are included so the Inventory Service can call
+ * releaseStock without a secondary DB lookup.
+ *
+ * @param {string} orderId    - UUID of the fulfilled order.
+ * @param {string} productId  - Catalogue product ID that was reserved.
+ * @param {number} quantity   - Units that were reserved and are now fulfilled.
  * @returns {Promise<void>}
  */
-async function publishOrderFulfilled(orderId) {
-  const event = createOrderEvent(ORDER_FULFILLED, { orderId });
+async function publishOrderFulfilled(orderId, productId, quantity) {
+  const event = createOrderEvent(ORDER_FULFILLED, { orderId, productId, quantity });
 
   await producer.send({
     topic:    ORDER_FULFILLED,
     messages: [{ key: orderId, value: JSON.stringify(event) }],
   });
 
-  logger.info('order.fulfilled published', { orderId });
+  logger.info('order.fulfilled published', { orderId, productId, quantity });
 }
 
 /**

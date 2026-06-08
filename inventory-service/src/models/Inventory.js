@@ -2,10 +2,18 @@
  * inventory-service/src/models/Inventory.js
  *
  * Database query functions for the `products` and `inventory_reservations` tables.
- * All queries use parameterised statements. The two mutation functions
- * (reserveStock, releaseStock) run inside explicit PostgreSQL transactions and
- * use optimistic locking on the `version` column to prevent double-reservation
- * under concurrent requests without resorting to pessimistic table-level locks.
+ * All queries use parameterised statements. The three mutation functions use
+ * explicit PostgreSQL transactions and optimistic locking on the `version` column.
+ *
+ * Stock column semantics:
+ *   stock_quantity    — units physically available to sell. Decremented when a
+ *                       reservation is made; only restored on payment failure.
+ *                       After a fulfilled order it stays at the reduced value
+ *                       because the goods have been shipped.
+ *   reserved_quantity — in-flight reservation tracker. Incremented on reservation,
+ *                       decremented on both fulfilment and rollback. Used to
+ *                       calculate how much to restore to stock_quantity on rollback.
+ *   available         — stock_quantity (the authoritative available count).
  *
  * Optimistic locking strategy (reserveStock):
  *   1. SELECT … FOR UPDATE acquires a row-level lock so only one transaction at a
@@ -55,12 +63,12 @@ async function getAllProducts() {
  *   1. BEGIN
  *   2. SELECT … FOR UPDATE — acquires a row-level lock on the product row,
  *      preventing concurrent reservation transactions from reading stale data.
- *   3. Compute available = stock_quantity - reserved_quantity.
- *      ROLLBACK + throw 'Insufficient stock' if available < quantity.
- *   4. UPDATE reserved_quantity and version WHERE version = currentVersion.
- *      If rowCount === 0 a concurrent transaction already changed the version:
- *      ROLLBACK + throw 'Optimistic lock conflict'.
- *   5. INSERT an RESERVED row into inventory_reservations for the audit log.
+ *   3. Check stock_quantity >= quantity (stock_quantity IS the available count).
+ *      ROLLBACK + throw 'Insufficient stock' if not enough units.
+ *   4. UPDATE: decrement stock_quantity, increment reserved_quantity, bump version.
+ *      WHERE version = currentVersion — if rowCount === 0 a concurrent transaction
+ *      already changed the row; ROLLBACK + throw 'Optimistic lock conflict'.
+ *   5. INSERT a RESERVED row into inventory_reservations for the audit log.
  *   6. COMMIT — return the updated product row.
  *
  * @param {string} productId - Catalogue product ID.
@@ -85,19 +93,20 @@ async function reserveStock(productId, orderId, quantity) {
       throw new Error(`Product not found: ${productId}`);
     }
 
-    const product   = rows[0];
-    const available = product.stock_quantity - product.reserved_quantity;
+    const product = rows[0];
 
-    if (available < quantity) {
+    // stock_quantity IS the available count — it decrements on every reservation.
+    if (product.stock_quantity < quantity) {
       await client.query('ROLLBACK');
       throw new Error('Insufficient stock');
     }
 
     const updateResult = await client.query(
       `UPDATE products
-          SET reserved_quantity = reserved_quantity + $1,
-              version           = version + 1,
-              updated_at        = now()
+          SET stock_quantity     = stock_quantity     - $1,
+              reserved_quantity  = reserved_quantity  + $1,
+              version            = version + 1,
+              updated_at         = now()
         WHERE product_id = $2
           AND version    = $3
         RETURNING *`,
@@ -118,7 +127,6 @@ async function reserveStock(productId, orderId, quantity) {
     await client.query('COMMIT');
     return updateResult.rows[0];
   } catch (err) {
-    // Rollback on any unhandled error (e.g. network failure mid-transaction)
     try { await client.query('ROLLBACK'); } catch (_) { /* already rolled back */ }
     throw err;
   } finally {
@@ -127,22 +135,32 @@ async function reserveStock(productId, orderId, quantity) {
 }
 
 /**
- * Releases a previous stock reservation back to available inventory.
- * Called when the payment saga fails and the order is being cancelled.
+ * Clears a stock reservation after a successful payment and order fulfilment.
  *
- * Steps:
- *   1. BEGIN
- *   2. Decrement reserved_quantity and increment version on the product row.
- *   3. Mark the inventory_reservations row as RELEASED for audit purposes.
- *   4. COMMIT
+ * Called by the Inventory Service when it consumes an `order.fulfilled` event.
+ * The goods have been sold and shipped — stock_quantity must NOT be restored
+ * because those units are permanently gone. Only reserved_quantity is
+ * decremented to close the in-flight tracking entry.
  *
- * @param {string} productId - Catalogue product ID whose reservation to release.
- * @param {string} orderId   - UUID of the order whose reservation is being released.
- * @param {number} quantity  - Units to release back to available stock.
+ * SQL executed (inside a single transaction):
+ *
+ *   UPDATE products
+ *      SET reserved_quantity = reserved_quantity - $quantity,
+ *          version           = version + 1,
+ *          updated_at        = now()
+ *    WHERE product_id = $productId
+ *
+ *   UPDATE inventory_reservations
+ *      SET status = 'RELEASED'
+ *    WHERE order_id = $orderId
+ *
+ * @param {string} productId - Catalogue product ID.
+ * @param {string} orderId   - UUID of the fulfilled order.
+ * @param {number} quantity  - Units that were reserved for this order.
  * @returns {Promise<void>}
  * @throws {Error} Rethrows any PostgreSQL error after rolling back.
  */
-async function releaseStock(productId, orderId, quantity) {
+async function releaseStockOnFulfillment(productId, orderId, quantity) {
   const client = await pool.connect();
 
   try {
@@ -173,4 +191,69 @@ async function releaseStock(productId, orderId, quantity) {
   }
 }
 
-module.exports = { getProductStock, getAllProducts, reserveStock, releaseStock };
+/**
+ * Restores stock and clears a reservation after a payment failure and saga rollback.
+ *
+ * Called by the Inventory Service when it consumes an `order.inventory.rollback`
+ * event. The payment was never charged — the goods must go back on the shelf so
+ * the next customer can order them. Both stock_quantity and reserved_quantity
+ * are updated atomically to keep them consistent.
+ *
+ * SQL executed (inside a single transaction):
+ *
+ *   UPDATE products
+ *      SET stock_quantity    = stock_quantity    + $quantity,
+ *          reserved_quantity = reserved_quantity - $quantity,
+ *          version           = version + 1,
+ *          updated_at        = now()
+ *    WHERE product_id = $productId
+ *
+ *   UPDATE inventory_reservations
+ *      SET status = 'RELEASED'
+ *    WHERE order_id = $orderId
+ *
+ * @param {string} productId - Catalogue product ID.
+ * @param {string} orderId   - UUID of the order being rolled back.
+ * @param {number} quantity  - Units to return to available stock.
+ * @returns {Promise<void>}
+ * @throws {Error} Rethrows any PostgreSQL error after rolling back.
+ */
+async function releaseStockOnRollback(productId, orderId, quantity) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `UPDATE products
+          SET stock_quantity    = stock_quantity    + $1,
+              reserved_quantity = reserved_quantity - $1,
+              version           = version + 1,
+              updated_at        = now()
+        WHERE product_id = $2`,
+      [quantity, productId],
+    );
+
+    await client.query(
+      `UPDATE inventory_reservations
+          SET status = 'RELEASED'
+        WHERE order_id = $1`,
+      [orderId],
+    );
+
+    await client.query('COMMIT');
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* already rolled back */ }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = {
+  getProductStock,
+  getAllProducts,
+  reserveStock,
+  releaseStockOnFulfillment,
+  releaseStockOnRollback,
+};
