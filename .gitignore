@@ -2,7 +2,6 @@
 node_modules/
 
 # ── Environment variables ─────────────────────────────────────────────────────
-# Ignore all .env files; keep .env.example templates committed
 .env
 .env.local
 .env.*.local
@@ -22,3 +21,22 @@ build/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# ── Claude / AI files ─────────────────────────────────────────────────────────
+.claude/
+CLAUDE.md
+
+# ── Documentation files (personal/internal only) ──────────────────────────────
+*.docx
+EDOP commands.txt
+
+# ── JVM and Kafka crash dumps ──────────────────────────────────────────────────
+hs_err_pid*.log
+replay_pid*.log
+
+# ── Reconciliation reports ────────────────────────────────────────────────────
+scripts/reconciliation-report-*.txt
+
+# ── Kafka and Elasticsearch data ──────────────────────────────────────────────
+C:/kafka/
+C:/elasticsearch/
